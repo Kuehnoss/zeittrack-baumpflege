@@ -1577,33 +1577,41 @@ function setupEvents() {
     window.print();
   });
 
-  $('btnExportJson').addEventListener('click', () => {
-    exportJsonBackup(state);
-    showToast('JSON-Backup exportiert.', 'success');
-  });
+  $('btnExportJson').addEventListener('click', () => handleFullBackupExport());
+  $('btnModalFullBackup').addEventListener('click', () => handleFullBackupExport());
 
-  $('importJsonInput').addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  $('importJsonInput').addEventListener('change', (e) => handleBackupImport(e));
+  $('modalImportJsonInput').addEventListener('change', (e) => handleBackupImport(e));
+
+  // Storage safety modal
+  $('storageBadge').addEventListener('click', () => openStorageModal());
+  $('btnLinkLocalFile').addEventListener('click', async () => {
     try {
-      const text = await file.text();
-      const parsed = JSON.parse(text);
-      if (!Array.isArray(parsed.workEntries) || !Array.isArray(parsed.travelEntries)) {
-        throw new Error('Ungültige Backup-Datei.');
-      }
-      if (!confirm('Vorhandene Einträge mit dem Backup überschreiben?')) return;
-      state.workEntries = parsed.workEntries;
-      state.travelEntries = parsed.travelEntries;
-      state.receipts = Array.isArray(parsed.receipts) ? parsed.receipts : [];
-      state.savedPlaces = Array.isArray(parsed.savedPlaces) ? parsed.savedPlaces : ['Zuhause', 'Büro'];
-      await persist();
-      renderAll();
-      showToast('Backup erfolgreich importiert.', 'success');
+      const name = await storage.linkLocalFile(state);
+      showToast(`Automatische Sicherung in „${name}“ aktiv!`, 'success');
+      updateStorageBadgeUI();
+      await openStorageModal();
     } catch (err) {
-      showToast(err.message || 'Import fehlgeschlagen.', 'error');
-    } finally {
-      e.target.value = '';
+      if (err && err.name === 'AbortError') return;
+      showToast(err.message || 'Dateiverknüpfung nicht möglich.', 'error');
     }
+  });
+  $('btnSyncLocalFileNow').addEventListener('click', async () => {
+    const ok = await storage.syncToLinkedFile(state, true);
+    if (ok) {
+      state.lastBackupAt = new Date().toISOString();
+      await persist();
+      showToast('In lokale Datei gesichert.', 'success');
+    } else {
+      showToast(storage.lastFileSyncError || 'Sicherung fehlgeschlagen.', 'error');
+    }
+    await openStorageModal();
+  });
+  $('btnUnlinkLocalFile').addEventListener('click', async () => {
+    await storage.unlinkLocalFile();
+    updateStorageBadgeUI();
+    await openStorageModal();
+    showToast('Dateiverknüpfung getrennt.');
   });
 
   // Quick receipt upload on Today tab
@@ -1783,6 +1791,151 @@ function initPwa() {
   });
 }
 
+// ==================== SPEICHERSCHUTZ & VOLL-BACKUP ====================
+function updateStorageBadgeUI() {
+  const badge = $('storageBadge');
+  if (!badge) return;
+  if (storage.mode === 'server') {
+    badge.textContent = '● Lokal (Festplatte)';
+    badge.title = 'Daten & Belege werden dauerhaft lokal im Ordner data/ gespeichert.';
+  } else if (storage.linkedFileName) {
+    badge.textContent = `● Datei-Sync aktiv`;
+    badge.title = `Automatisch verknüpft mit ${storage.linkedFileName} (klicken für Details)`;
+  } else if (storage.isPersisted) {
+    badge.textContent = '● Geschützt (Offline)';
+    badge.title = 'IndexedDB mit Browser-Schutz aktiv (keine Cookies). Klicken für Backup & Dateisicherung.';
+  } else {
+    badge.textContent = '● Offline · Backup';
+    badge.title = 'Klicken für Speicherschutz & Voll-Backup inkl. Belege.';
+  }
+}
+
+async function openStorageModal() {
+  await storage.requestPersistentStorage();
+  updateStorageBadgeUI();
+
+  $('stInfoTech').textContent =
+    storage.mode === 'server'
+      ? 'Lokale Festplatte (data/)'
+      : 'IndexedDB (keine Cookies)';
+
+  $('stInfoPersist').textContent =
+    storage.mode === 'server'
+      ? '✓ Auf Festplatte'
+      : storage.isPersisted
+      ? '✓ Aktiv (vor Auto-Löschung geschützt)'
+      : '⚠ Standard (Backup empfohlen)';
+
+  if (storage.storageEstimate && Number.isFinite(storage.storageEstimate.usage)) {
+    const used = formatBytes(storage.storageEstimate.usage);
+    const quota = storage.storageEstimate.quota ? formatBytes(storage.storageEstimate.quota) : '—';
+    $('stInfoUsage').textContent = `${used} von ${quota}`;
+  } else {
+    $('stInfoUsage').textContent = '—';
+  }
+
+  if (state.lastBackupAt) {
+    const d = new Date(state.lastBackupAt);
+    $('stInfoLastBackup').textContent = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()} · ${formatTimeHM(d)} Uhr`;
+  } else {
+    $('stInfoLastBackup').textContent = 'Noch kein Backup';
+  }
+
+  const card = $('localFileSyncCard');
+  const statusEl = $('localFileSyncStatus');
+  if (!storage.supportsFileSync()) {
+    card.classList.remove('hidden');
+    statusEl.textContent =
+      'Dieser Browser (z. B. Handy-Browser oder Firefox) erlaubt kein direktes automatisches Überschreiben lokaler Dateien. Nutze unten das „Voll-Backup speichern“ — das enthält alle Zeiten, Wege und Belege.';
+    $('btnLinkLocalFile').classList.add('hidden');
+    $('btnSyncLocalFileNow').classList.add('hidden');
+    $('btnUnlinkLocalFile').classList.add('hidden');
+  } else if (storage.linkedFileName) {
+    const syncInfo = storage.lastFileSyncError
+      ? `Hinweis: ${storage.lastFileSyncError}`
+      : storage.lastFileSyncAt
+      ? `Zuletzt gesichert: ${formatTimeHM(new Date(storage.lastFileSyncAt))} Uhr`
+      : 'Bei jeder Änderung wird automatisch gesichert.';
+    statusEl.textContent = `Verknüpft mit: ${storage.linkedFileName} · ${syncInfo}`;
+    $('btnLinkLocalFile').textContent = 'Andere Datei wählen';
+    $('btnLinkLocalFile').classList.remove('hidden');
+    $('btnSyncLocalFileNow').classList.remove('hidden');
+    $('btnUnlinkLocalFile').classList.remove('hidden');
+  } else {
+    statusEl.textContent =
+      'Verknüpfe eine echte JSON-Datei (z. B. in „Dokumente“). Jede Änderung wird automatisch dort gespeichert — selbst wenn du alle Cookies & Browserdaten löschst.';
+    $('btnLinkLocalFile').textContent = '💾 Lokale Datei verknüpfen';
+    $('btnLinkLocalFile').classList.remove('hidden');
+    $('btnSyncLocalFileNow').classList.add('hidden');
+    $('btnUnlinkLocalFile').classList.add('hidden');
+  }
+
+  $('storageModal').classList.remove('hidden');
+}
+
+async function handleFullBackupExport() {
+  try {
+    showToast('Erstelle Voll-Backup inkl. aller Belege…');
+    const snapshot = await storage.buildFullBackupSnapshot(state);
+    exportJsonBackup(snapshot);
+    state.lastBackupAt = new Date().toISOString();
+    await persist();
+    const countFiles = Object.keys(snapshot.receiptFiles || {}).length;
+    showToast(
+      countFiles > 0
+        ? `Voll-Backup gespeichert (inkl. ${countFiles} Beleg-Datei${countFiles === 1 ? '' : 'en'}).`
+        : 'Voll-Backup erfolgreich gespeichert.',
+      'success'
+    );
+    if (!$('storageModal').classList.contains('hidden')) {
+      await openStorageModal();
+    }
+  } catch (err) {
+    console.error(err);
+    showToast(err.message || 'Backup fehlgeschlagen.', 'error');
+  }
+}
+
+async function handleBackupImport(e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    if (!Array.isArray(parsed.workEntries) || !Array.isArray(parsed.travelEntries)) {
+      throw new Error('Ungültige Backup-Datei.');
+    }
+    if (!confirm('Vorhandene Einträge mit dem Backup überschreiben?')) return;
+    state.workEntries = parsed.workEntries;
+    state.travelEntries = parsed.travelEntries;
+    const rawReceipts = Array.isArray(parsed.receipts) ? parsed.receipts : [];
+    state.receipts = parsed.receiptFiles
+      ? await storage.restoreReceiptFiles(rawReceipts, parsed.receiptFiles)
+      : rawReceipts;
+    state.savedPlaces = Array.isArray(parsed.savedPlaces) ? parsed.savedPlaces : ['Zuhause', 'Betriebshof'];
+    state.activeSession = parsed.activeSession || null;
+    state.activeTrip = parsed.activeTrip || null;
+    await persist();
+    updateWorkTimerUI();
+    updateTripTimerUI();
+    renderAll();
+    const restoredCount = parsed.receiptFiles ? Object.keys(parsed.receiptFiles).length : 0;
+    showToast(
+      restoredCount > 0
+        ? `Backup wiederhergestellt (inkl. ${restoredCount} Beleg-Datei${restoredCount === 1 ? '' : 'en'}).`
+        : 'Backup erfolgreich importiert.',
+      'success'
+    );
+    if (!$('storageModal').classList.contains('hidden')) {
+      await openStorageModal();
+    }
+  } catch (err) {
+    showToast(err.message || 'Import fehlgeschlagen.', 'error');
+  } finally {
+    e.target.value = '';
+  }
+}
+
 // ==================== BOOTSTRAP ====================
 async function init() {
   initTheme();
@@ -1792,12 +1945,8 @@ async function init() {
   setDateInputIso($('travelDate'), today);
   setDateInputIso($('receiptDate'), today);
 
-  const mode = await storage.init();
-  $('storageBadge').textContent = mode === 'server' ? '● Lokal (Festplatte)' : '● Offline-Speicher';
-  $('storageBadge').title =
-    mode === 'server'
-      ? 'Daten & Belege werden dauerhaft lokal im Ordner data/ gespeichert.'
-      : '100 % Offline: Daten & Belege werden lokal auf diesem Gerät im Browser (IndexedDB) gespeichert.';
+  await storage.init();
+  updateStorageBadgeUI();
 
   const loaded = await storage.loadState();
   Object.assign(state, loaded);
