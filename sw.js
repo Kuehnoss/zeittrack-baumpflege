@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zeittrack-offline-v4';
+const CACHE_NAME = 'zeittrack-offline-v5';
 const APP_ASSETS = [
   './',
   './index.html',
