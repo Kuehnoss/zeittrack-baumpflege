@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1e3a5f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ZeitTrack" />
+  <title>ZeitTrack Baumpflege – Arbeitszeit, Wege &amp; Verpflegungspauschale</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="stylesheet" href="./styles.css?v=4" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar no-print">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <polyline points="12 7 12 12 15.5 14"></polyline>
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title">ZeitTrack</h1>
+            <p class="brand-sub">Baumpflege · Arbeitszeit · Wege · Verpflegungspauschale</p>
+          </div>
+        </div>
+
+        <nav class="main-nav" aria-label="Hauptnavigation">
+          <button class="nav-btn active" data-tab="today" type="button">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+            <span>Erfassen</span>
+          </button>
+          <button class="nav-btn" data-tab="table" type="button">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+            <span>Tabelle</span>
+            <span class="nav-badge" id="navTableCount">0</span>
+          </button>
+          <button class="nav-btn" data-tab="receipts" type="button">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+            <span>Übernachtungsbelege</span>
+            <span class="nav-badge" id="navReceiptCount">0</span>
+          </button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button class="btn btn-emerald btn-sm hidden" id="btnInstallPwa" type="button">📲 Als App installieren</button>
+          <span class="storage-pill" id="storageBadge" title="Speicherort deiner Daten">Speicher…</span>
+          <button class="icon-btn" id="themeToggle" type="button" title="Hell-/Dunkelmodus umschalten" aria-label="Hell-/Dunkelmodus umschalten">
+            <svg id="themeIconSun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- ==================== TAB 1: HEUTE & ERFASSEN ==================== -->
+      <section class="tab-panel active" id="tab-today">
+        <div class="today-banner">
+          <div>
+            <h2 id="todayGreeting">Guten Tag</h2>
+            <p class="muted" id="todayDateLabel"></p>
+          </div>
+          <div class="today-quick-stats">
+            <div class="mini-stat">
+              <span class="mini-stat-label">Heute gearbeitet</span>
+              <strong id="todayWorkTotal">0:00 Std.</strong>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-stat-label">Wege heute</span>
+              <strong id="todayKmTotal">0,0 km</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <!-- CARD 1: LIVE ARBEITSZEIT (STEMPELUHR) -->
+          <article class="card timer-card">
+            <div class="card-header">
+              <div>
+                <h3>Arbeitszeit starten</h3>
+                <p class="muted small">Morgens einstempeln, Pause machen &amp; abends beenden</p>
+              </div>
+              <span class="status-pill status-idle" id="workStatusPill">Bereit</span>
+            </div>
+
+            <div class="timer-display-box">
+              <div class="timer-clock" id="workTimerDisplay">00:00:00</div>
+              <div class="timer-unit-hint">Std. : Min. : Sek.</div>
+              <div class="timer-meta" id="workTimerMeta">Noch nicht gestartet</div>
+            </div>
+
+            <!-- Controls when NOT running -->
+            <div id="workIdleControls" class="form-stack">
+              <div class="field-row two-col">
+                <div class="field">
+                  <label for="startTimeOverride">Anfangszeit (24 Std., optional)</label>
+                  <input type="text" id="startTimeOverride" data-de-time placeholder="z. B. 07:30" />
+                </div>
+                <div class="field">
+                  <label for="workSessionProject">Einsatzort / Baustelle / Auftrag</label>
+                  <input type="text" id="workSessionProject" placeholder="z. B. Kronenpflege Stadtpark, Fällung…" list="placesList" />
+                </div>
+              </div>
+              <label class="checkbox-row">
+                <input type="checkbox" id="workSessionAuswaerts" checked />
+                <span>Auswärtstätigkeit (Baustelle / Einsatzort – zählt für Verpflegungspauschale)</span>
+              </label>
+              <div class="btn-row">
+                <button class="btn btn-primary btn-lg flex-1" id="btnStartWork" type="button">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                  <span>Arbeit starten</span>
+                </button>
+                <button class="btn btn-secondary" id="btnOpenManualWork" type="button">
+                  + Nachtragen
+                </button>
+              </div>
+            </div>
+
+            <!-- Controls when RUNNING or PAUSED -->
+            <div id="workActiveControls" class="form-stack hidden">
+              <div class="active-session-bar">
+                <div class="field compact-field">
+                  <label for="activeStartTimeEdit">Gestartet um</label>
+                  <input type="text" id="activeStartTimeEdit" data-de-time placeholder="07:30" />
+                </div>
+                <div class="field compact-field">
+                  <label for="activeProjectEdit">Einsatzort / Baustelle</label>
+                  <input type="text" id="activeProjectEdit" placeholder="Einsatzort / Baustelle" list="placesList" />
+                </div>
+              </div>
+              <label class="checkbox-row">
+                <input type="checkbox" id="activeAuswaertsEdit" checked />
+                <span>Auswärtstätigkeit (außerhalb Betriebshof / erste Tätigkeitsstätte)</span>
+              </label>
+              <div class="field">
+                <label for="activeWorkNote">Tagesnotiz (optional)</label>
+                <input type="text" id="activeWorkNote" placeholder="Was wurde heute erledigt?" />
+              </div>
+              <div class="btn-row">
+                <button class="btn btn-amber flex-1" id="btnPauseWork" type="button">
+                  ⏸ Pause
+                </button>
+                <button class="btn btn-emerald flex-1 hidden" id="btnResumeWork" type="button">
+                  ▶ Weiterarbeiten
+                </button>
+                <button class="btn btn-danger flex-1" id="btnStopWork" type="button">
+                  ■ Feierabend &amp; Speichern
+                </button>
+              </div>
+              <div class="text-right">
+                <button class="btn-link danger-text" id="btnDiscardWork" type="button">Laufende Sitzung verwerfen</button>
+              </div>
+            </div>
+          </article>
+
+          <!-- CARD 2: ARBEITSWEG & ANFAHRT (VON DA NACH DA) -->
+          <article class="card route-card">
+            <div class="card-header">
+              <div>
+                <h3>Arbeitsweg &amp; Anfahrt</h3>
+                <p class="muted small">Strecken mit „Von → Nach“, Kilometer &amp; Fahrzeit erfassen</p>
+              </div>
+              <span class="status-pill status-idle" id="tripStatusPill">Bereit</span>
+            </div>
+
+            <!-- Live Trip Tracker Bar -->
+            <div class="live-trip-bar" id="liveTripBar">
+              <div class="live-trip-info">
+                <strong id="liveTripTitle">Live-Anfahrt tracken</strong>
+                <span class="muted small" id="liveTripSubtitle">Fahrtzeit automatisch beim Losfahren stoppen</span>
+              </div>
+              <div class="live-trip-actions">
+                <span class="trip-clock hidden" id="tripTimerDisplay">00:00</span>
+                <button class="btn btn-outline btn-sm" id="btnStartTrip" type="button">🚗 Losfahren</button>
+                <button class="btn btn-emerald btn-sm hidden" id="btnFinishTrip" type="button">✓ Angekommen</button>
+                <button class="btn btn-primary btn-sm hidden" id="btnFinishTripAndWork" type="button" title="Anfahrt speichern und direkt Arbeitszeit starten">✓ Ankunft &amp; Arbeit starten</button>
+              </div>
+            </div>
+
+            <!-- Route Form -->
+            <form id="travelForm" class="form-stack">
+              <div class="route-from-to">
+                <div class="field flex-1">
+                  <label for="travelFrom">Von (Startort) *</label>
+                  <input type="text" id="travelFrom" required placeholder="z. B. Zuhause, Betriebshof, Hotel…" list="placesList" />
+                </div>
+                <button class="swap-btn" id="btnSwapRoute" type="button" title="Start und Ziel tauschen" aria-label="Start und Ziel tauschen">⇄</button>
+                <div class="field flex-1">
+                  <label for="travelTo">Nach (Zielort) *</label>
+                  <input type="text" id="travelTo" required placeholder="z. B. Baustelle Stadtpark, Kunde…" list="placesList" />
+                </div>
+              </div>
+
+              <div class="field-row three-col">
+                <div class="field">
+                  <label for="travelType">Art der Fahrt</label>
+                  <select id="travelType">
+                    <option value="Anfahrt">Anfahrt</option>
+                    <option value="Arbeitsweg">Arbeitsweg</option>
+                    <option value="Rückfahrt">Rückfahrt</option>
+                    <option value="Dienstfahrt">Dienstfahrt</option>
+                    <option value="Baustellenwechsel">Baustellenwechsel</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="travelDate">Datum</label>
+                  <input type="text" id="travelDate" data-de-date required placeholder="TT.MM.JJJJ" />
+                </div>
+                <div class="field">
+                  <label for="travelVehicle">Fahrzeug / Mittel</label>
+                  <select id="travelVehicle">
+                    <option value="Transporter / Anhänger">Transporter / Anhänger</option>
+                    <option value="Firmenwagen">Firmenwagen</option>
+                    <option value="Unimog / LKW">Unimog / LKW</option>
+                    <option value="PKW privat">PKW privat</option>
+                    <option value="ÖPNV / Bahn">ÖPNV / Bahn</option>
+                    <option value="Fahrrad / Zu Fuß">Fahrrad / Zu Fuß</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field-row four-col">
+                <div class="field">
+                  <label for="travelStart">Abfahrt</label>
+                  <input type="text" id="travelStart" data-de-time placeholder="07:00" />
+                </div>
+                <div class="field">
+                  <label for="travelEnd">Ankunft</label>
+                  <input type="text" id="travelEnd" data-de-time placeholder="07:45" />
+                </div>
+                <div class="field">
+                  <label for="travelDuration">Dauer (Min.)</label>
+                  <input type="number" id="travelDuration" min="0" step="1" placeholder="z. B. 35" />
+                </div>
+                <div class="field">
+                  <label for="travelKm">Distanz (km)</label>
+                  <input type="number" id="travelKm" min="0" step="0.1" placeholder="z. B. 42,5" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="travelNote">Notiz (optional)</label>
+                <input type="text" id="travelNote" placeholder="z. B. Stau A9, Material abgeholt…" />
+              </div>
+
+              <div class="btn-row">
+                <button class="btn btn-primary flex-1" type="submit">
+                  + Weg in Tabelle speichern
+                </button>
+                <button class="btn btn-secondary" id="btnSaveRoundTrip" type="button" title="Speichert Hin- und Rückfahrt (Von → Nach und Nach → Von)">
+                  ⇄ Hin- &amp; Rückfahrt
+                </button>
+              </div>
+            </form>
+          </article>
+        </div>
+
+        <!-- TODAY ACTIVITY + QUICK RECEIPT -->
+        <div class="today-bottom-grid">
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3>Heutige Einträge</h3>
+                <p class="muted small">Direkte Kontrolle deiner heutigen Arbeitszeiten &amp; Wege</p>
+              </div>
+              <button class="btn btn-outline btn-sm" id="btnGoToTable" type="button">Komplette Tabelle öffnen →</button>
+            </div>
+            <div id="todayEntriesList" class="today-list"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3>Übernachtungsbeleg schnell hochladen</h3>
+                <p class="muted small">Hotelrechnung als Foto oder PDF direkt ablegen</p>
+              </div>
+            </div>
+            <div class="quick-upload-box" id="quickDropZone">
+              <input type="file" id="quickReceiptFile" accept="image/*,.pdf,application/pdf" hidden />
+              <div class="upload-icon">🏨</div>
+              <p><strong>Datei hierher ziehen</strong> oder <button type="button" class="btn-link" id="btnQuickBrowse">auswählen</button></p>
+              <p class="muted small">JPG, PNG, WebP oder PDF – wird automatisch im Beleg-Tab gespeichert</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: ABRUFBARE TABELLE ==================== -->
+      <section class="tab-panel" id="tab-table">
+        <div class="print-header only-print">
+          <h2>Arbeitszeit- &amp; Fahrtennachweis</h2>
+          <p id="printPeriodLabel"></p>
+        </div>
+
+        <!-- KPI Summary -->
+        <div class="kpi-grid kpi-grid-5">
+          <div class="kpi-card">
+            <span class="kpi-label">Arbeitszeit gesamt</span>
+            <strong class="kpi-value" id="kpiTotalHours">0:00 Std.</strong>
+            <span class="kpi-sub" id="kpiDecimalHours">0,00 Std. · 0 Tage</span>
+          </div>
+          <div class="kpi-card kpi-card-pauschale">
+            <span class="kpi-label">Verpflegungspauschale (§ 9 Abs. 4a EStG)</span>
+            <strong class="kpi-value" id="kpiPauschaleSum">0,00 €</strong>
+            <span class="kpi-sub" id="kpiPauschaleCount">0 Tage mit Anspruch</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Arbeitswege &amp; Anfahrt</span>
+            <strong class="kpi-value" id="kpiTotalKm">0,0 km</strong>
+            <span class="kpi-sub" id="kpiTripCount">0 Fahrten</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Fahrzeit gesamt</span>
+            <strong class="kpi-value" id="kpiTotalTravelTime">0:00 Std.</strong>
+            <span class="kpi-sub">Anfahrt &amp; Wege</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Übernachtungsbelege</span>
+            <strong class="kpi-value" id="kpiReceiptSum">0,00 €</strong>
+            <span class="kpi-sub" id="kpiReceiptCount">0 Belege hochgeladen</span>
+          </div>
+        </div>
+
+        <!-- Filter & Export Toolbar -->
+        <div class="card toolbar-card no-print">
+          <div class="toolbar-row">
+            <div class="subtab-group" role="tablist" aria-label="Tabellenansicht">
+              <button class="subtab-btn active" data-tableview="combined" type="button">Tagesübersicht (Alles)</button>
+              <button class="subtab-btn" data-tableview="work" type="button">Arbeitszeiten</button>
+              <button class="subtab-btn" data-tableview="travel" type="button">Wege &amp; Anfahrten</button>
+            </div>
+
+            <div class="toolbar-actions">
+              <button class="btn btn-secondary btn-sm" id="btnAddManualFromTable" type="button">+ Arbeitszeit</button>
+              <button class="btn btn-emerald btn-sm" id="btnExportPdf" type="button" title="Tabelle direkt als PDF-Datei herunterladen (100 % offline)">⬇ Als PDF speichern</button>
+              <button class="btn btn-outline btn-sm" id="btnExportCsv" type="button">⬇ CSV (Excel)</button>
+              <button class="btn btn-outline btn-sm" id="btnPrintReport" type="button">🖨 Drucken</button>
+              <button class="btn btn-outline btn-sm" id="btnExportJson" type="button" title="Alle Daten als Backup exportieren">Backup</button>
+              <label class="btn btn-outline btn-sm file-btn-label" title="JSON Backup wiederherstellen">
+                Import
+                <input type="file" id="importJsonInput" accept=".json,application/json" hidden />
+              </label>
+            </div>
+          </div>
+
+          <div class="filter-row">
+            <div class="field inline-field">
+              <label for="filterMonth">Monat</label>
+              <select id="filterMonth"></select>
+            </div>
+            <div class="quick-filter-pills">
+              <button class="pill-btn" id="btnFilterThisMonth" type="button">Dieser Monat</button>
+              <button class="pill-btn" id="btnFilterLastMonth" type="button">Letzter Monat</button>
+              <button class="pill-btn" id="btnFilterAllMonths" type="button">Alle anzeigen</button>
+              <button class="pill-btn pill-pauschale" id="btnFilterOnlyPauschale" type="button" title="Nur Tage mit Anspruch auf Verpflegungspauschale anzeigen">✓ Nur Pauschale-Tage</button>
+            </div>
+            <div class="field inline-field flex-1">
+              <label for="filterSearch">Suche</label>
+              <input type="search" id="filterSearch" placeholder="Nach Ort, Von/Nach, Projekt, Hotel oder Notiz filtern…" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Table Container -->
+        <div class="card table-card">
+          <div class="table-wrap" id="tableContainer"></div>
+        </div>
+
+        <!-- Finanzamt-Hinweis -->
+        <div class="tax-legend-card">
+          <strong>Hinweis Verpflegungspauschale (Finanzamt Inland, § 9 Abs. 4a EStG · Baumpflege / Auswärtstätigkeit):</strong>
+          <span><strong>14,00 €</strong> bei eintägiger Auswärtstätigkeit &gt; 8:00 Std. Abwesenheit (inkl. Pausen, An- &amp; Rückfahrt) sowie am An- und Abreisetag bei Übernachtung · <strong>28,00 €</strong> bei 24 Std. Abwesenheit (Zwischentag mit Übernachtung) · <strong>−5,60 €</strong> Kürzung bei im Übernachtungsbeleg enthaltenem Frühstück.</span>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: ÜBERNACHTUNGSBELEGE ==================== -->
+      <section class="tab-panel" id="tab-receipts">
+        <div class="receipts-layout">
+          <!-- Upload Form -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3>Übernachtungsbeleg hochladen</h3>
+                <p class="muted small">Hotel- oder Pensionsrechnung als PDF oder Foto speichern</p>
+              </div>
+            </div>
+
+            <form id="receiptForm" class="form-stack">
+              <div class="dropzone" id="receiptDropZone">
+                <input type="file" id="receiptFileInput" accept="image/*,.pdf,application/pdf" hidden />
+                <div id="dropzoneEmpty">
+                  <div class="upload-icon">📄</div>
+                  <p><strong>Beleg hierher ziehen</strong> oder <button type="button" class="btn-link" id="btnBrowseReceipt">Datei wählen</button></p>
+                  <p class="muted small">Unterstützt: PDF, JPG, PNG, WebP (bis 35 MB)</p>
+                </div>
+                <div id="dropzoneSelected" class="selected-file hidden">
+                  <img id="selectedFileThumb" class="file-thumb hidden" alt="Belegvorschau" />
+                  <div id="selectedFilePdfBadge" class="pdf-badge hidden">PDF</div>
+                  <div class="selected-file-info">
+                    <strong id="selectedFileName"></strong>
+                    <span class="muted small" id="selectedFileSize"></span>
+                  </div>
+                  <button type="button" class="icon-btn" id="btnClearReceiptFile" title="Datei entfernen">✕</button>
+                </div>
+              </div>
+
+              <div class="field-row two-col">
+                <div class="field">
+                  <label for="receiptDate">Datum / Check-in *</label>
+                  <input type="text" id="receiptDate" data-de-date required placeholder="TT.MM.JJJJ" />
+                </div>
+                <div class="field">
+                  <label for="receiptCheckOut">Check-out (optional)</label>
+                  <input type="text" id="receiptCheckOut" data-de-date placeholder="TT.MM.JJJJ" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="receiptHotel">Hotel / Unterkunft *</label>
+                <input type="text" id="receiptHotel" required placeholder="z. B. Motel One, Gasthof Krone…" />
+              </div>
+
+              <div class="field-row two-col">
+                <div class="field">
+                  <label for="receiptCity">Ort</label>
+                  <input type="text" id="receiptCity" placeholder="z. B. Nürnberg" list="placesList" />
+                </div>
+                <div class="field">
+                  <label for="receiptAmount">Betrag (€)</label>
+                  <input type="number" id="receiptAmount" min="0" step="0.01" placeholder="z. B. 89,50" />
+                </div>
+              </div>
+
+              <label class="checkbox-row">
+                <input type="checkbox" id="receiptBreakfast" />
+                <span>Frühstück im Beleg enthalten (−5,60 € Kürzung Verpflegungspauschale am Folgetag)</span>
+              </label>
+
+              <div class="field">
+                <label for="receiptNote">Notiz / Rechnungsnummer</label>
+                <input type="text" id="receiptNote" placeholder="z. B. Einsatz Sturmschaden, Rechnungsnr." />
+              </div>
+
+              <button class="btn btn-primary" type="submit" id="btnSubmitReceipt">
+                ⬆ Übernachtungsbeleg speichern
+              </button>
+            </form>
+          </article>
+
+          <!-- Uploaded Receipts List -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3>Gespeicherte Übernachtungsbelege</h3>
+                <p class="muted small" id="receiptListSummary">0 Belege · 0,00 €</p>
+              </div>
+              <div class="field inline-field compact-search">
+                <input type="search" id="receiptSearch" placeholder="Hotel, Ort oder Datum suchen…" />
+              </div>
+            </div>
+            <div id="receiptsGrid" class="receipts-grid"></div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Autocomplete Places Datalist -->
+  <datalist id="placesList"></datalist>
+
+  <!-- ==================== MODAL: ARBEITSZEIT MANUELL / BEARBEITEN ==================== -->
+  <div class="modal-backdrop hidden" id="workModal" role="dialog" aria-modal="true" aria-labelledby="workModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="workModalTitle">Arbeitszeit eintragen</h3>
+        <button class="icon-btn" data-close-modal="workModal" type="button" aria-label="Schließen">✕</button>
+      </div>
+      <form id="workEntryForm" class="form-stack">
+        <input type="hidden" id="editWorkId" />
+        <div class="field">
+          <label for="workDate">Datum *</label>
+          <input type="text" id="workDate" data-de-date required placeholder="TT.MM.JJJJ" />
+        </div>
+        <div class="field-row three-col">
+          <div class="field">
+            <label for="workStart">Beginn *</label>
+            <input type="text" id="workStart" data-de-time required placeholder="08:00" />
+          </div>
+          <div class="field">
+            <label for="workEnd">Ende *</label>
+            <input type="text" id="workEnd" data-de-time required placeholder="16:30" />
+          </div>
+          <div class="field">
+            <label for="workBreak">Pause (Min.)</label>
+            <input type="number" id="workBreak" min="0" step="1" value="30" />
+          </div>
+        </div>
+        <div class="calc-preview" id="workNetPreview">Netto-Arbeitszeit: —</div>
+        <div class="field">
+          <label for="workProject">Einsatzort / Baustelle / Auftrag</label>
+          <input type="text" id="workProject" placeholder="z. B. Kronenpflege Park, Fällung, Betriebshof…" list="placesList" />
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="workIsAuswaerts" checked />
+          <span>Auswärtstätigkeit (Baustelle / Einsatzort – relevant für Verpflegungspauschale)</span>
+        </label>
+        <div class="field">
+          <label for="workNote">Notiz</label>
+          <textarea id="workNote" rows="2" placeholder="Optionale Beschreibung…"></textarea>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-close-modal="workModal" type="button">Abbrechen</button>
+          <button class="btn btn-primary" type="submit">Speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ARBEITSWEG BEARBEITEN ==================== -->
+  <div class="modal-backdrop hidden" id="travelModal" role="dialog" aria-modal="true" aria-labelledby="travelModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="travelModalTitle">Arbeitsweg bearbeiten</h3>
+        <button class="icon-btn" data-close-modal="travelModal" type="button" aria-label="Schließen">✕</button>
+      </div>
+      <form id="editTravelForm" class="form-stack">
+        <input type="hidden" id="editTravelId" />
+        <div class="field-row two-col">
+          <div class="field">
+            <label for="editTravelFrom">Von *</label>
+            <input type="text" id="editTravelFrom" required list="placesList" />
+          </div>
+          <div class="field">
+            <label for="editTravelTo">Nach *</label>
+            <input type="text" id="editTravelTo" required list="placesList" />
+          </div>
+        </div>
+        <div class="field-row three-col">
+          <div class="field">
+            <label for="editTravelDate">Datum *</label>
+            <input type="text" id="editTravelDate" data-de-date required placeholder="TT.MM.JJJJ" />
+          </div>
+          <div class="field">
+            <label for="editTravelType">Fahrtart</label>
+            <select id="editTravelType">
+              <option value="Anfahrt">Anfahrt</option>
+              <option value="Arbeitsweg">Arbeitsweg</option>
+              <option value="Rückfahrt">Rückfahrt</option>
+              <option value="Dienstfahrt">Dienstfahrt</option>
+              <option value="Baustellenwechsel">Baustellenwechsel</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="editTravelVehicle">Fahrzeug</label>
+            <select id="editTravelVehicle">
+              <option value="Transporter / Anhänger">Transporter / Anhänger</option>
+              <option value="Firmenwagen">Firmenwagen</option>
+              <option value="Unimog / LKW">Unimog / LKW</option>
+              <option value="PKW privat">PKW privat</option>
+              <option value="ÖPNV / Bahn">ÖPNV / Bahn</option>
+              <option value="Fahrrad / Zu Fuß">Fahrrad / Zu Fuß</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-row four-col">
+          <div class="field">
+            <label for="editTravelStart">Abfahrt</label>
+            <input type="text" id="editTravelStart" data-de-time placeholder="07:00" />
+          </div>
+          <div class="field">
+            <label for="editTravelEnd">Ankunft</label>
+            <input type="text" id="editTravelEnd" data-de-time placeholder="07:45" />
+          </div>
+          <div class="field">
+            <label for="editTravelDuration">Dauer (Min.)</label>
+            <input type="number" id="editTravelDuration" min="0" step="1" />
+          </div>
+          <div class="field">
+            <label for="editTravelKm">Distanz (km)</label>
+            <input type="number" id="editTravelKm" min="0" step="0.1" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="editTravelNote">Notiz</label>
+          <input type="text" id="editTravelNote" />
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-close-modal="travelModal" type="button">Abbrechen</button>
+          <button class="btn btn-primary" type="submit">Änderungen speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: BELEG-VORSCHAU ==================== -->
+  <div class="modal-backdrop hidden" id="previewModal" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="previewTitle">Übernachtungsbeleg</h3>
+          <p class="muted small" id="previewMeta"></p>
+        </div>
+        <div class="btn-row">
+          <a class="btn btn-secondary btn-sm" id="previewDownload" download>⬇ Herunterladen</a>
+          <button class="icon-btn" data-close-modal="previewModal" type="button" aria-label="Schließen">✕</button>
+        </div>
+      </div>
+      <div class="preview-body" id="previewBody"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script type="module" src="./app.js?v=4"></script>
+</body>
+</html>
