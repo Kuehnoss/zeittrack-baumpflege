@@ -164,21 +164,23 @@ export function exportTravelCsv(travelEntries, label = 'wege') {
 }
 
 /**
- * JSON Backup exportieren
+ * JSON Voll-Backup exportieren (inkl. eingebetteter Übernachtungsbelege, falls übergeben)
  */
-export function exportJsonBackup(state) {
-  const snapshot = {
-    exportedAt: new Date().toISOString(),
-    version: 1,
-    workEntries: state.workEntries,
-    travelEntries: state.travelEntries,
-    receipts: state.receipts,
-    savedPlaces: state.savedPlaces,
-  };
+export function exportJsonBackup(snapshot) {
+  const payload = snapshot.version
+    ? snapshot
+    : {
+        exportedAt: new Date().toISOString(),
+        version: 1,
+        workEntries: snapshot.workEntries,
+        travelEntries: snapshot.travelEntries,
+        receipts: snapshot.receipts,
+        savedPlaces: snapshot.savedPlaces,
+      };
   const dateTag = new Date().toISOString().slice(0, 10);
   downloadBlob(
-    JSON.stringify(snapshot, null, 2),
-    `arbeitszeit_backup_${dateTag}.json`,
+    JSON.stringify(payload, null, 2),
+    `arbeitszeit_vollbackup_${dateTag}.json`,
     'application/json;charset=utf-8;'
   );
 }
