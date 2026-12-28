@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=4" />
+  <link rel="stylesheet" href="./styles.css?v=5" />
 </head>
 <body>
   <div class="app-shell">
@@ -50,7 +50,7 @@
 
         <div class="topbar-actions">
           <button class="btn btn-emerald btn-sm hidden" id="btnInstallPwa" type="button">📲 Als App installieren</button>
-          <span class="storage-pill" id="storageBadge" title="Speicherort deiner Daten">Speicher…</span>
+          <button class="storage-pill storage-pill-btn" id="storageBadge" type="button" title="Speicherstatus &amp; Schutz vor Datenverlust öffnen">Speicher…</button>
           <button class="icon-btn" id="themeToggle" type="button" title="Hell-/Dunkelmodus umschalten" aria-label="Hell-/Dunkelmodus umschalten">
             <svg id="themeIconSun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
           </button>
@@ -615,9 +615,76 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: SPEICHER & SCHUTZ VOR COOKIE-LÖSCHUNG ==================== -->
+  <div class="modal-backdrop hidden" id="storageModal" role="dialog" aria-modal="true" aria-labelledby="storageModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h3 id="storageModalTitle">Speicherschutz &amp; Backups</h3>
+          <p class="muted small">So bleiben deine Daten auch beim Löschen von Cookies &amp; Browserdaten erhalten</p>
+        </div>
+        <button class="icon-btn" data-close-modal="storageModal" type="button" aria-label="Schließen">✕</button>
+      </div>
+
+      <div class="form-stack">
+        <div class="storage-info-box">
+          <div class="storage-info-row">
+            <span class="muted">Speichertechnik</span>
+            <strong id="stInfoTech">IndexedDB (keine Cookies!)</strong>
+          </div>
+          <div class="storage-info-row">
+            <span class="muted">Dauerhafter Browser-Schutz</span>
+            <strong id="stInfoPersist">Wird geprüft…</strong>
+          </div>
+          <div class="storage-info-row">
+            <span class="muted">Belegter Speicher</span>
+            <strong id="stInfoUsage">—</strong>
+          </div>
+          <div class="storage-info-row">
+            <span class="muted">Letztes Voll-Backup</span>
+            <strong id="stInfoLastBackup">Noch kein Backup</strong>
+          </div>
+        </div>
+
+        <div class="storage-warning-box">
+          <strong>Wichtig bei „Cookies &amp; Websitedaten löschen“:</strong>
+          <span>ZeitTrack nutzt <strong>keine Cookies</strong>. Wenn du jedoch im Browser ausdrücklich <em>alle Websitedaten</em> löschst, darf ein Browser Webseiten-Speicher aus Sicherheitsgründen nicht versteckt behalten. Schütze deine Daten deshalb mit den beiden Optionen unten:</span>
+        </div>
+
+        <!-- Option 1: Auto-Sync in echte lokale Datei (Desktop Chrome/Edge) -->
+        <div class="storage-option-card" id="localFileSyncCard">
+          <div>
+            <strong>1. Automatisch auf Festplatte sichern (PC / Laptop)</strong>
+            <p class="muted small" id="localFileSyncStatus">Verknüpfe eine echte JSON-Datei (z. B. in „Dokumente“). Jede Änderung wird automatisch dort gespeichert — selbst wenn du alle Cookies &amp; Browserdaten löschst.</p>
+          </div>
+          <div class="btn-row" style="margin-top:0.55rem">
+            <button class="btn btn-primary btn-sm" id="btnLinkLocalFile" type="button">💾 Lokale Datei verknüpfen</button>
+            <button class="btn btn-secondary btn-sm hidden" id="btnSyncLocalFileNow" type="button">↻ Jetzt sichern</button>
+            <button class="btn btn-outline btn-sm hidden" id="btnUnlinkLocalFile" type="button">Trennen</button>
+          </div>
+        </div>
+
+        <!-- Option 2: Voll-Backup inkl. aller Belege (Handy & PC) -->
+        <div class="storage-option-card">
+          <div>
+            <strong>2. Voll-Backup inkl. aller Übernachtungsbelege (Handy &amp; PC)</strong>
+            <p class="muted small">Speichert alle Arbeitszeiten, Wege, Verpflegungspauschalen <strong>und sämtliche hochgeladenen PDFs/Fotos</strong> in einer einzigen Datei auf deinem Gerät.</p>
+          </div>
+          <div class="btn-row" style="margin-top:0.55rem">
+            <button class="btn btn-emerald btn-sm" id="btnModalFullBackup" type="button">⬇ Voll-Backup speichern</button>
+            <label class="btn btn-outline btn-sm file-btn-label">
+              ⬆ Backup laden
+              <input type="file" id="modalImportJsonInput" accept=".json,application/json" hidden />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=4"></script>
+  <script type="module" src="./app.js?v=5"></script>
 </body>
 </html>
